@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Match Table — prototype v0</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #101418; color: #e8ecef; }
+  #scene { position: fixed; inset: 0; }
+  .panel { background: rgba(16,20,24,.88); border: 1px solid #2b333c; border-radius: 10px; }
+
+  #joinScreen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 20; background: #101418; }
+  #joinScreen .panel { padding: 28px 32px; text-align: center; max-width: 420px; }
+  #joinScreen h1 { margin: 0 0 6px; font-size: 26px; }
+  #joinScreen p { color: #9fb0bd; margin: 4px 0 16px; font-size: 14px; }
+  #joinScreen input { width: 100%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #3a4550; background: #171d23; color: #fff; }
+  #joinScreen button { margin-top: 12px; width: 100%; padding: 11px; font-size: 16px; border: 0; border-radius: 8px; background: #2f7fd0; color: #fff; cursor: pointer; }
+  #joinError { color: #ff8a8a; min-height: 18px; font-size: 13px; margin-top: 8px; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+  #turnBanner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 18px; font-size: 17px; font-weight: 600; }
+  #turnBanner.mine { background: rgba(24,90,44,.92); border-color: #2f9e57; }
+  #winnerBanner { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); padding: 10px 22px; font-size: 20px; font-weight: 700; display: none; background: rgba(120,84,10,.94); border-color: #d9a52b; }
+  #newRoundBtn { position: absolute; top: 118px; left: 50%; transform: translateX(-50%); pointer-events: auto; padding: 9px 20px; font-size: 15px; border: 0; border-radius: 8px; background: #2f7fd0; color: #fff; cursor: pointer; display: none; }
+  #vrBtn { position: absolute; top: 14px; left: 14px; pointer-events: auto; padding: 9px 18px; font-size: 15px; border: 0; border-radius: 8px; background: #6c3fd0; color: #fff; cursor: pointer; display: none; }
+
+  #sidePanel { position: absolute; top: 14px; right: 14px; width: 264px; pointer-events: auto; display: flex; flex-direction: column; max-height: calc(100% - 190px); }
+  #scoreboard { padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
+  #scoreboard h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #9fb0bd; }
+  #scoreboard .row { display: flex; justify-content: space-between; padding: 2px 0; }
+  #scoreboard .row.turn { color: #7ee2a0; font-weight: 700; }
+  #talkPanel { padding: 10px 12px; display: flex; flex-direction: column; min-height: 0; }
+  #talkLog { overflow-y: auto; font-size: 13px; line-height: 1.45; min-height: 90px; }
+  #talkLog div { margin: 1px 0; word-wrap: break-word; }
+  #talkRow { display: flex; gap: 6px; margin-top: 8px; }
+  #talkInput { flex: 1; padding: 7px; border-radius: 6px; border: 1px solid #3a4550; background: #171d23; color: #fff; }
+  #talkSend { padding: 7px 12px; border: 0; border-radius: 6px; background: #2f7fd0; color: #fff; cursor: pointer; }
+
+  #handBar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; pointer-events: auto; text-align: center; }
+  #colorPicker { display: none; gap: 8px; justify-content: center; margin-bottom: 10px; }
+  #colorPicker button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff3; cursor: pointer; }
+  #colorPicker .label { align-self: center; font-size: 14px; margin-right: 2px; }
+  #hand { display: flex; gap: 8px; justify-content: center; align-items: flex-end; min-height: 96px; }
+  .card { width: 62px; height: 90px; border-radius: 9px; border: 2px solid rgba(255,255,255,.35); color: #fff; font-size: 26px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; text-shadow: 0 1px 3px rgba(0,0,0,.6); transition: transform .08s; }
+  .card:hover { transform: translateY(-8px); }
+  .card.disabled { opacity: .55; cursor: default; }
+  .card.disabled:hover { transform: none; }
+  .card.R { background: #c0392b; } .card.B { background: #2471a3; }
+  .card.G { background: #1e8449; } .card.Y { background: #b7950b; }
+  .card.W { background: linear-gradient(135deg, #c0392b 25%, #b7950b 25%, #b7950b 50%, #1e8449 50%, #1e8449 75%, #2471a3 75%); font-size: 15px; }
+  #drawBtn { margin-top: 10px; padding: 9px 22px; font-size: 15px; border: 0; border-radius: 8px; background: #444f59; color: #fff; cursor: pointer; }
+  #drawBtn.mine { background: #2f7fd0; }
+  #notice { position: absolute; bottom: 190px; left: 50%; transform: translateX(-50%); color: #ffb3b3; font-size: 14px; min-height: 18px; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="joinScreen">
+  <div class="panel">
+    <h1>🃏 Match Table</h1>
+    <p>Prototype v0 — a shared card table for far-apart friends.<br/>2–4 players. First to empty their hand wins the round.</p>
+    <input id="nameInput" placeholder="Your display name" maxlength="24" />
+    <button id="joinBtn">Sit down at the table</button>
+    <div id="joinError"></div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="turnBanner" class="panel">Waiting…</div>
+  <div id="winnerBanner" class="panel"></div>
+  <button id="newRoundBtn">Deal a new round</button>
+  <button id="vrBtn">🥽 Enter VR</button>
+
+  <div id="sidePanel">
+    <div id="scoreboard" class="panel"><h3>At the table</h3><div id="scoreRows"></div></div>
+    <div id="talkPanel" class="panel">
+      <div id="talkLog"></div>
+      <div id="talkRow">
+        <input id="talkInput" placeholder="Table talk…" maxlength="200" />
+        <button id="talkSend">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="notice"></div>
+  <div id="handBar">
+    <div id="colorPicker">
+      <span class="label">Wild! Pick a color:</span>
+      <button data-color="R" style="background:#c0392b"></button>
+      <button data-color="B" style="background:#2471a3"></button>
+      <button data-color="G" style="background:#1e8449"></button>
+      <button data-color="Y" style="background:#b7950b"></button>
+    </div>
+    <div id="hand"></div>
+    <button id="drawBtn">Draw a card</button>
+  </div>
+</div>
+
+<script src="/vendor/three.min.js"></script>
+<script src="/vendor/colyseus.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
